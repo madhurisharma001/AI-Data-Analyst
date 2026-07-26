@@ -1,0 +1,1281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI Data Analyst</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<style>
+:root{
+  --ink:#0E1420;
+  --panel:#141B29;
+  --panel-2:#1B2436;
+  --line:#2A3348;
+  --paper:#EDEAE2;
+  --muted:#8A93A8;
+  --signal:#E8A33D;
+  --signal-dim:#5c4a26;
+  --teal:#4FB8A6;
+  --rose:#D96C6C;
+  --violet:#8C7AE6;
+  --radius:10px;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:var(--ink);
+  color:var(--paper);
+  font-family:'Inter',sans-serif;
+  min-height:100vh;
+  -webkit-font-smoothing:antialiased;
+}
+::selection{background:var(--signal);color:var(--ink);}
+::-webkit-scrollbar{width:10px;height:10px;}
+::-webkit-scrollbar-track{background:var(--panel);}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:5px;}
+::-webkit-scrollbar-thumb:hover{background:var(--muted);}
+
+.mono{font-family:'IBM Plex Mono',monospace;}
+.display{font-family:'Space Grotesk',sans-serif;}
+
+/* ---------- App shell ---------- */
+#app{display:flex;min-height:100vh;}
+
+/* ---------- Sidebar ---------- */
+.sidebar{
+  width:230px;
+  flex-shrink:0;
+  background:var(--panel);
+  border-right:1px solid var(--line);
+  display:flex;
+  flex-direction:column;
+  padding:20px 14px;
+}
+.brand{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:4px 8px 22px 8px;
+  border-bottom:1px solid var(--line);
+  margin-bottom:16px;
+}
+.brand-mark{
+  width:30px;height:30px;
+  border-radius:7px;
+  background:linear-gradient(135deg,var(--signal),#c77c1f);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Space Grotesk',sans-serif;font-weight:700;color:var(--ink);font-size:15px;
+  flex-shrink:0;
+}
+.brand-text{line-height:1.15;}
+.brand-text .name{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:14.5px;letter-spacing:.2px;}
+.brand-text .tag{font-size:10.5px;color:var(--muted);font-family:'IBM Plex Mono',monospace;letter-spacing:.4px;}
+
+.nav-group-label{
+  font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);
+  padding:14px 10px 6px 10px;font-family:'IBM Plex Mono',monospace;
+}
+.nav-btn{
+  display:flex;align-items:center;gap:10px;
+  width:100%;text-align:left;
+  background:transparent;border:none;color:var(--muted);
+  padding:9px 10px;border-radius:8px;font-size:13.5px;font-weight:500;
+  cursor:pointer;transition:background .15s, color .15s;
+  font-family:'Inter',sans-serif;
+}
+.nav-btn:hover{background:var(--panel-2);color:var(--paper);}
+.nav-btn.active{background:var(--panel-2);color:var(--signal);}
+.nav-btn .dot{width:6px;height:6px;border-radius:50%;background:var(--line);flex-shrink:0;transition:background .15s;}
+.nav-btn.active .dot{background:var(--signal);}
+.nav-btn:disabled{opacity:.35;cursor:not-allowed;}
+.nav-btn:disabled:hover{background:transparent;color:var(--muted);}
+
+.sidebar-foot{margin-top:auto;padding:12px 10px 0 10px;border-top:1px solid var(--line);font-size:10.5px;color:var(--muted);font-family:'IBM Plex Mono',monospace;line-height:1.6;}
+
+/* ---------- Main ---------- */
+.main{flex:1;min-width:0;display:flex;flex-direction:column;}
+
+.topbar{
+  border-bottom:1px solid var(--line);
+  padding:16px 28px;
+  display:flex;align-items:center;justify-content:space-between;
+  gap:20px;flex-wrap:wrap;
+  background:linear-gradient(180deg, rgba(255,255,255,.015), transparent);
+}
+.topbar h1{font-family:'Space Grotesk',sans-serif;font-size:18px;margin:0;font-weight:600;}
+.file-pill{
+  display:flex;align-items:center;gap:8px;
+  background:var(--panel-2);border:1px solid var(--line);
+  padding:6px 12px;border-radius:20px;font-size:12px;color:var(--muted);
+  font-family:'IBM Plex Mono',monospace;
+}
+.upload-btn{
+  background:var(--signal);color:var(--ink);border:none;
+  padding:9px 16px;border-radius:8px;font-weight:600;font-size:13px;
+  cursor:pointer;font-family:'Inter',sans-serif;
+  display:flex;align-items:center;gap:8px;
+  transition:transform .1s, box-shadow .15s;
+}
+.upload-btn:hover{box-shadow:0 0 0 3px var(--signal-dim);}
+.upload-btn:active{transform:scale(.97);}
+#fileInput{display:none;}
+
+/* console readout strip */
+.readout{
+  display:grid;grid-template-columns:repeat(5,1fr);
+  border-bottom:1px solid var(--line);
+  background:var(--panel);
+}
+.readout .cell{
+  padding:14px 22px;border-right:1px solid var(--line);
+}
+.readout .cell:last-child{border-right:none;}
+.readout .cell .label{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);font-family:'IBM Plex Mono',monospace;margin-bottom:6px;}
+.readout .cell .value{font-family:'IBM Plex Mono',monospace;font-size:22px;font-weight:600;color:var(--paper);}
+.readout .cell .value.signal{color:var(--signal);}
+.readout .cell .value.rose{color:var(--rose);}
+.readout .cell .value.teal{color:var(--teal);}
+
+.content{flex:1;padding:28px;overflow-y:auto;}
+
+/* ---------- Empty state ---------- */
+.empty-state{
+  flex:1;display:flex;align-items:center;justify-content:center;
+  padding:40px;
+}
+.dropzone{
+  width:100%;max-width:560px;
+  border:1.5px dashed var(--line);
+  border-radius:16px;
+  padding:56px 40px;
+  text-align:center;
+  transition:border-color .15s, background .15s;
+  cursor:pointer;
+}
+.dropzone.drag{border-color:var(--signal);background:rgba(232,163,61,.05);}
+.dropzone .icon{
+  width:56px;height:56px;margin:0 auto 20px auto;
+  border-radius:14px;background:var(--panel-2);border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center;
+}
+.dropzone h2{font-family:'Space Grotesk',sans-serif;font-size:21px;margin:0 0 8px 0;}
+.dropzone p{color:var(--muted);font-size:13.5px;margin:0 0 22px 0;line-height:1.6;}
+
+/* ---------- Cards / panels ---------- */
+.panel{
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+  padding:20px;margin-bottom:20px;
+}
+.panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px;}
+.panel-head h3{font-family:'Space Grotesk',sans-serif;font-size:15px;margin:0;font-weight:600;}
+.panel-head .sub{font-size:12px;color:var(--muted);margin-top:2px;}
+.eyebrow{font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:1.4px;text-transform:uppercase;color:var(--signal);margin-bottom:6px;}
+.section-title{font-family:'Space Grotesk',sans-serif;font-size:22px;font-weight:600;margin:0 0 4px 0;}
+.section-desc{color:var(--muted);font-size:13.5px;margin:0 0 22px 0;max-width:640px;line-height:1.6;}
+
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
+@media(max-width:900px){.grid-2,.grid-3{grid-template-columns:1fr;}}
+
+/* table */
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;}
+table{border-collapse:collapse;width:100%;font-size:12.5px;}
+thead th{
+  position:sticky;top:0;background:var(--panel-2);
+  text-align:left;padding:9px 12px;font-family:'IBM Plex Mono',monospace;
+  font-size:11px;letter-spacing:.4px;color:var(--signal);border-bottom:1px solid var(--line);white-space:nowrap;
+}
+tbody td{padding:8px 12px;border-bottom:1px solid var(--line);color:var(--paper);white-space:nowrap;}
+tbody tr:hover{background:rgba(255,255,255,.02);}
+tbody td.num{font-family:'IBM Plex Mono',monospace;color:var(--teal);}
+tbody td.empty-cell{color:var(--rose);font-style:italic;}
+
+.pager{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:12.5px;color:var(--muted);}
+.pager button{
+  background:var(--panel-2);border:1px solid var(--line);color:var(--paper);
+  padding:5px 12px;border-radius:6px;cursor:pointer;font-size:12px;
+}
+.pager button:disabled{opacity:.35;cursor:not-allowed;}
+
+/* stat card */
+.stat-card{background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:14px 16px;}
+.stat-card .name{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:13.5px;margin-bottom:2px;}
+.stat-card .type-tag{
+  display:inline-block;font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.6px;
+  padding:2px 7px;border-radius:20px;text-transform:uppercase;margin-bottom:10px;
+}
+.type-tag.numeric{background:rgba(79,184,166,.15);color:var(--teal);}
+.type-tag.categorical{background:rgba(140,122,230,.15);color:var(--violet);}
+.type-tag.date{background:rgba(232,163,61,.15);color:var(--signal);}
+.stat-row{display:flex;justify-content:space-between;font-size:12px;padding:3px 0;color:var(--muted);}
+.stat-row b{color:var(--paper);font-family:'IBM Plex Mono',monospace;font-weight:500;}
+
+/* missing bars */
+.miss-row{display:grid;grid-template-columns:150px 1fr 70px;align-items:center;gap:14px;padding:8px 0;border-bottom:1px solid var(--line);}
+.miss-row:last-child{border-bottom:none;}
+.miss-row .col-name{font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.miss-bar-track{height:8px;background:var(--panel-2);border-radius:4px;overflow:hidden;}
+.miss-bar-fill{height:100%;border-radius:4px;background:var(--teal);}
+.miss-pct{font-family:'IBM Plex Mono',monospace;font-size:12px;text-align:right;color:var(--muted);}
+
+/* buttons */
+.btn{
+  background:var(--panel-2);border:1px solid var(--line);color:var(--paper);
+  padding:9px 16px;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;
+  font-family:'Inter',sans-serif;display:inline-flex;align-items:center;gap:8px;
+  transition:border-color .15s, background .15s;
+}
+.btn:hover{border-color:var(--signal);}
+.btn.primary{background:var(--signal);color:var(--ink);border-color:var(--signal);font-weight:600;}
+.btn.primary:hover{box-shadow:0 0 0 3px var(--signal-dim);}
+.btn:disabled{opacity:.45;cursor:not-allowed;}
+
+/* AI content blocks */
+.ai-block{
+  background:var(--panel-2);border:1px solid var(--line);border-left:3px solid var(--signal);
+  border-radius:0 8px 8px 0;padding:18px 20px;font-size:13.5px;line-height:1.75;
+}
+.ai-block h4{font-family:'Space Grotesk',sans-serif;font-size:13.5px;color:var(--signal);margin:16px 0 6px 0;}
+.ai-block h4:first-child{margin-top:0;}
+.ai-block ul{margin:6px 0;padding-left:20px;}
+.ai-block li{margin-bottom:6px;}
+.ai-block p{margin:6px 0;}
+.ai-block strong{color:var(--paper);}
+
+.loading-line{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;padding:20px 0;font-family:'IBM Plex Mono',monospace;}
+.spinner{
+  width:14px;height:14px;border-radius:50%;
+  border:2px solid var(--line);border-top-color:var(--signal);
+  animation:spin .7s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+.error-banner{
+  background:rgba(217,108,108,.1);border:1px solid var(--rose);color:var(--rose);
+  padding:10px 14px;border-radius:8px;font-size:12.5px;margin-top:10px;
+}
+
+/* Q&A */
+.chat-window{
+  display:flex;flex-direction:column;gap:14px;
+  max-height:480px;overflow-y:auto;padding:4px 2px 10px 2px;margin-bottom:16px;
+}
+.chat-msg{max-width:78%;padding:11px 15px;border-radius:12px;font-size:13.5px;line-height:1.6;}
+.chat-msg.user{
+  align-self:flex-end;background:var(--signal);color:var(--ink);font-weight:500;
+  border-radius:12px 12px 2px 12px;
+}
+.chat-msg.ai{
+  align-self:flex-start;background:var(--panel-2);border:1px solid var(--line);
+  border-radius:12px 12px 12px 2px;
+}
+.chat-msg.ai ul{margin:6px 0;padding-left:18px;}
+.chat-input-row{display:flex;gap:10px;}
+.chat-input-row input{
+  flex:1;background:var(--panel-2);border:1px solid var(--line);color:var(--paper);
+  padding:11px 14px;border-radius:8px;font-size:13.5px;font-family:'Inter',sans-serif;
+}
+.chat-input-row input:focus{outline:none;border-color:var(--signal);}
+.suggested-qs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}
+.suggested-q{
+  background:transparent;border:1px solid var(--line);color:var(--muted);
+  padding:6px 12px;border-radius:20px;font-size:12px;cursor:pointer;
+}
+.suggested-q:hover{border-color:var(--signal);color:var(--signal);}
+
+/* charts grid */
+.chart-card{background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:16px;}
+.chart-card .chart-title{font-family:'Space Grotesk',sans-serif;font-size:13px;font-weight:600;margin-bottom:12px;}
+.chart-card canvas{max-height:240px;}
+
+/* correlation heatmap */
+.corr-table{border-collapse:collapse;font-size:11px;font-family:'IBM Plex Mono',monospace;}
+.corr-table th,.corr-table td{padding:7px 10px;text-align:center;border:1px solid var(--line);}
+.corr-table th{background:var(--panel-2);color:var(--signal);font-weight:500;}
+
+.tab-panel{display:none;}
+.tab-panel.active{display:block;}
+
+.badge{
+  display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);
+  font-family:'IBM Plex Mono',monospace;
+}
+.badge .sq{width:8px;height:8px;border-radius:2px;}
+
+@media(max-width:820px){
+  .sidebar{position:fixed;left:-240px;top:0;bottom:0;z-index:40;transition:left .2s;box-shadow:0 0 0 100vw rgba(0,0,0,0);}
+  .sidebar.open{left:0;box-shadow:0 0 40px rgba(0,0,0,.5);}
+  .readout{grid-template-columns:repeat(2,1fr);}
+  .readout .cell:nth-child(2n){border-right:none;}
+  .content{padding:18px;}
+  .grid-2,.grid-3{grid-template-columns:1fr;}
+  .menu-toggle{display:flex !important;}
+}
+.menu-toggle{
+  display:none;align-items:center;justify-content:center;
+  width:34px;height:34px;border-radius:8px;background:var(--panel-2);border:1px solid var(--line);
+  color:var(--paper);cursor:pointer;
+}
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">AI</div>
+      <div class="brand-text">
+        <div class="name">AI Data Analyst</div>
+        <div class="tag">CSV INTELLIGENCE</div>
+      </div>
+    </div>
+
+    <div class="nav-group-label">Explore</div>
+    <button class="nav-btn active" data-tab="preview" disabled>
+      <span class="dot"></span> Dataset Preview
+    </button>
+    <button class="nav-btn" data-tab="summary" disabled>
+      <span class="dot"></span> Summary
+    </button>
+    <button class="nav-btn" data-tab="stats" disabled>
+      <span class="dot"></span> Basic Statistics
+    </button>
+    <button class="nav-btn" data-tab="missing" disabled>
+      <span class="dot"></span> Missing Values
+    </button>
+
+    <div class="nav-group-label">Visualize</div>
+    <button class="nav-btn" data-tab="charts" disabled>
+      <span class="dot"></span> Charts
+    </button>
+    <button class="nav-btn" data-tab="trends" disabled>
+      <span class="dot"></span> Trend Analysis
+    </button>
+
+    <div class="nav-group-label">AI</div>
+    <button class="nav-btn" data-tab="insights" disabled>
+      <span class="dot"></span> AI Insights
+    </button>
+    <button class="nav-btn" data-tab="recommend" disabled>
+      <span class="dot"></span> Recommendations
+    </button>
+    <button class="nav-btn" data-tab="qa" disabled>
+      <span class="dot"></span> AI Q&amp;A
+    </button>
+
+    <div class="sidebar-foot">
+      MODEL &mdash; <span id="sidebarModel">loading&hellip;</span><br/>
+      STATUS &mdash; <span id="sidebarStatus">awaiting file</span>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="topbar">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <button class="menu-toggle" id="menuToggle">&#9776;</button>
+        <h1 id="topTitle">Upload a dataset to begin</h1>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div class="file-pill" id="filePill" style="display:none;"></div>
+        <button class="upload-btn" id="uploadBtn">&#8593; Upload CSV</button>
+        <input type="file" id="fileInput" accept=".csv" />
+      </div>
+    </div>
+
+    <div class="readout" id="readoutStrip" style="display:none;"></div>
+
+    <!-- EMPTY STATE -->
+    <div class="empty-state" id="emptyState">
+      <div class="dropzone" id="dropzone">
+        <div class="icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#E8A33D" stroke-width="1.6"><path d="M12 3v12m0-12l-4 4m4-4l4 4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+        </div>
+        <h2 class="display">Drop a CSV file here</h2>
+        <p>Get an instant preview, statistical summary, missing-value scan, trend detection, and AI-generated insights &mdash; all in one console.</p>
+        <button class="btn primary" id="dropzoneBtn">Choose CSV file</button>
+      </div>
+    </div>
+
+    <!-- CONTENT -->
+    <div class="content" id="contentArea" style="display:none;">
+
+      <div class="tab-panel active" id="tab-preview">
+        <div class="eyebrow">01 &middot; Explore</div>
+        <h2 class="section-title">Dataset Preview</h2>
+        <p class="section-desc">The raw rows, as parsed. Numeric values are right-aligned in mono type; empty cells are flagged in red.</p>
+        <div class="table-wrap"><table id="previewTable"></table></div>
+        <div class="pager" id="previewPager"></div>
+      </div>
+
+      <div class="tab-panel" id="tab-summary">
+        <div class="eyebrow">02 &middot; Explore</div>
+        <h2 class="section-title">Dataset Summary</h2>
+        <p class="section-desc">Shape, column composition, and structural overview.</p>
+        <div id="summaryBody"></div>
+      </div>
+
+      <div class="tab-panel" id="tab-stats">
+        <div class="eyebrow">03 &middot; Explore</div>
+        <h2 class="section-title">Basic Statistics</h2>
+        <p class="section-desc">Per-column descriptive statistics &mdash; central tendency and spread for numeric fields, cardinality for categorical ones.</p>
+        <div class="grid-3" id="statsGrid"></div>
+      </div>
+
+      <div class="tab-panel" id="tab-missing">
+        <div class="eyebrow">04 &middot; Explore</div>
+        <h2 class="section-title">Missing Value Detection</h2>
+        <p class="section-desc">Completeness per column. Blank cells, and common null markers like <span class="mono">NA</span>, <span class="mono">N/A</span>, <span class="mono">null</span>, <span class="mono">-</span> are all treated as missing.</p>
+        <div class="panel" id="missingPanel"></div>
+      </div>
+
+      <div class="tab-panel" id="tab-charts">
+        <div class="eyebrow">05 &middot; Visualize</div>
+        <h2 class="section-title">Charts &amp; Visualizations</h2>
+        <p class="section-desc">Distributions for numeric columns, frequency breakdowns for categorical ones, and a correlation matrix across numeric fields.</p>
+        <div class="grid-2" id="chartsGrid"></div>
+        <div class="panel" id="corrPanel" style="margin-top:20px;"></div>
+      </div>
+
+      <div class="tab-panel" id="tab-trends">
+        <div class="eyebrow">06 &middot; Visualize</div>
+        <h2 class="section-title">Trend Analysis</h2>
+        <p class="section-desc" id="trendsDesc">Movement of numeric fields over time.</p>
+        <div id="trendsBody"></div>
+      </div>
+
+      <div class="tab-panel" id="tab-insights">
+        <div class="eyebrow">07 &middot; AI</div>
+        <h2 class="section-title">AI Insights</h2>
+        <p class="section-desc">AI reviews the dataset's structure, statistics, and sample rows to surface patterns worth your attention.</p>
+        <button class="btn primary" id="genInsightsBtn">&#10022; Generate Insights</button>
+        <div id="insightsBody" style="margin-top:18px;"></div>
+      </div>
+
+      <div class="tab-panel" id="tab-recommend">
+        <div class="eyebrow">08 &middot; AI</div>
+        <h2 class="section-title">Business Recommendations</h2>
+        <p class="section-desc">Actionable, business-oriented recommendations grounded in what the data actually shows.</p>
+        <button class="btn primary" id="genRecommendBtn">&#10022; Generate Recommendations</button>
+        <div id="recommendBody" style="margin-top:18px;"></div>
+      </div>
+
+      <div class="tab-panel" id="tab-qa">
+        <div class="eyebrow">09 &middot; AI</div>
+        <h2 class="section-title">AI Q&amp;A</h2>
+        <p class="section-desc">Ask questions about your dataset in plain English.</p>
+        <div class="chat-window" id="chatWindow"></div>
+        <div class="suggested-qs" id="suggestedQs"></div>
+        <div class="chat-input-row">
+          <input type="text" id="chatInput" placeholder="e.g. Which column has the most missing data?" />
+          <button class="btn primary" id="chatSendBtn">Ask</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   AI DATA ANALYST
+   Single-file CSV analysis app: parsing, stats, missing-value detection,
+   trend analysis, charts, and AI-powered insights / Q&A / recommendations.
+   ========================================================================= */
+
+const state = {
+  fileName: null,
+  rows: [],            // array of row objects {col: value}
+  columns: [],          // array of column names
+  columnTypes: {},      // col -> 'numeric' | 'categorical' | 'date'
+  stats: {},             // col -> stats object
+  missing: {},           // col -> {count, pct}
+  totalCells: 0,
+  totalMissing: 0,
+  duplicateCount: 0,
+  charts: {},            // chart.js instances keyed by canvas id, for cleanup
+  previewPage: 0,
+  previewPageSize: 25,
+  insightsCache: null,
+  recommendCache: null,
+  chatHistory: []        // {role:'user'|'assistant', content:string}
+};
+
+const MISSING_TOKENS = new Set(['', 'na', 'n/a', 'null', 'none', '-', '?', 'nan', 'undefined', 'missing']);
+
+/* ---------------------------- DOM references ---------------------------- */
+const el = (id) => document.getElementById(id);
+const fileInput = el('fileInput');
+const uploadBtn = el('uploadBtn');
+const dropzoneBtn = el('dropzoneBtn');
+const dropzone = el('dropzone');
+const emptyState = el('emptyState');
+const contentArea = el('contentArea');
+const readoutStrip = el('readoutStrip');
+const filePill = el('filePill');
+const topTitle = el('topTitle');
+const sidebarStatus = el('sidebarStatus');
+const menuToggle = el('menuToggle');
+const sidebar = el('sidebar');
+
+menuToggle.addEventListener('click', () => sidebar.classList.toggle('open'));
+
+// Fetch the active model name from the backend health endpoint
+(async function loadModelName() {
+  try {
+    const res = await fetch('/api/health');
+    if (res.ok) {
+      const data = await res.json();
+      const modelEl = document.getElementById('sidebarModel');
+      if (modelEl) modelEl.textContent = data.model || 'unknown';
+    }
+  } catch (_) { /* silently ignore — offline or not yet loaded */ }
+})();
+
+/* ---------------------------- File handling ---------------------------- */
+uploadBtn.addEventListener('click', () => fileInput.click());
+dropzoneBtn.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', (e) => {
+  if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
+});
+['dragenter','dragover'].forEach(evt => dropzone.addEventListener(evt, (e) => {
+  e.preventDefault(); dropzone.classList.add('drag');
+}));
+['dragleave','drop'].forEach(evt => dropzone.addEventListener(evt, (e) => {
+  e.preventDefault(); dropzone.classList.remove('drag');
+}));
+dropzone.addEventListener('drop', (e) => {
+  const f = e.dataTransfer.files[0];
+  if (f) handleFile(f);
+});
+
+function handleFile(file){
+  if (!file.name.toLowerCase().endsWith('.csv')){
+    alert('Please upload a .csv file.');
+    return;
+  }
+  state.fileName = file.name;
+  Papa.parse(file, {
+    header: true,
+    skipEmptyLines: true,
+    dynamicTyping: false,
+    complete: (results) => {
+      processData(results.data, results.meta.fields || []);
+    },
+    error: (err) => {
+      alert('Could not parse file: ' + err.message);
+    }
+  });
+}
+
+/* ---------------------------- Data processing ---------------------------- */
+function isMissing(v){
+  if (v === null || v === undefined) return true;
+  const s = String(v).trim();
+  if (s.length === 0) return true;
+  return MISSING_TOKENS.has(s.toLowerCase());
+}
+
+function looksNumeric(v){
+  if (isMissing(v)) return null;
+  const s = String(v).trim().replace(/,/g,'');
+  if (s === '') return null;
+  return /^-?\d+(\.\d+)?$/.test(s) || (!isNaN(parseFloat(s)) && isFinite(s));
+}
+
+function looksDate(v){
+  if (isMissing(v)) return null;
+  const s = String(v).trim();
+  if (/^\d+$/.test(s)) return false; // pure integers shouldn't be treated as dates
+  const t = Date.parse(s);
+  return !isNaN(t);
+}
+
+function processData(rows, fields){
+  // drop fully empty trailing rows
+  rows = rows.filter(r => Object.values(r).some(v => !isMissing(v)));
+  state.rows = rows;
+  state.columns = fields;
+  state.totalCells = rows.length * fields.length;
+
+  // infer column types by sampling up to 200 rows
+  const sample = rows.slice(0, 200);
+  state.columnTypes = {};
+  fields.forEach(col => {
+    let numCount=0, dateCount=0, total=0;
+    sample.forEach(r => {
+      const v = r[col];
+      if (isMissing(v)) return;
+      total++;
+      if (looksNumeric(v)) numCount++;
+      else if (looksDate(v)) dateCount++;
+    });
+    if (total === 0){ state.columnTypes[col] = 'categorical'; return; }
+    if (numCount/total > 0.85) state.columnTypes[col] = 'numeric';
+    else if (dateCount/total > 0.7) state.columnTypes[col] = 'date';
+    else state.columnTypes[col] = 'categorical';
+  });
+
+  computeStats();
+  computeMissing();
+  computeDuplicates();
+  initUI();
+}
+
+function toNumber(v){
+  return parseFloat(String(v).trim().replace(/,/g,''));
+}
+
+function computeStats(){
+  state.stats = {};
+  state.columns.forEach(col => {
+    const type = state.columnTypes[col];
+    const values = state.rows.map(r => r[col]);
+    const present = values.filter(v => !isMissing(v));
+    const missingCount = values.length - present.length;
+
+    if (type === 'numeric'){
+      const nums = present.map(toNumber).filter(n => !isNaN(n)).sort((a,b)=>a-b);
+      const n = nums.length;
+      const sum = nums.reduce((a,b)=>a+b,0);
+      const mean = n ? sum/n : 0;
+      const variance = n ? nums.reduce((a,b)=>a+(b-mean)*(b-mean),0)/n : 0;
+      const std = Math.sqrt(variance);
+      const q = (p) => n ? nums[Math.min(n-1, Math.floor(p*n))] : 0;
+      state.stats[col] = {
+        type, count:n, missing:missingCount,
+        mean, median:q(0.5), std,
+        min: n?nums[0]:null, max:n?nums[n-1]:null,
+        q1:q(0.25), q3:q(0.75)
+      };
+    } else if (type === 'date'){
+      const times = present.map(v => Date.parse(String(v).trim())).filter(t=>!isNaN(t));
+      state.stats[col] = {
+        type, count:times.length, missing:missingCount,
+        min: times.length?new Date(Math.min(...times)):null,
+        max: times.length?new Date(Math.max(...times)):null
+      };
+    } else {
+      const freq = {};
+      present.forEach(v => { const s=String(v).trim(); freq[s]=(freq[s]||0)+1; });
+      const entries = Object.entries(freq).sort((a,b)=>b[1]-a[1]);
+      state.stats[col] = {
+        type, count:present.length, missing:missingCount,
+        unique: entries.length,
+        top: entries.slice(0,5)
+      };
+    }
+  });
+}
+
+function computeMissing(){
+  state.missing = {};
+  let totalMissing = 0;
+  state.columns.forEach(col => {
+    const m = state.stats[col].missing;
+    totalMissing += m;
+    state.missing[col] = { count:m, pct: state.rows.length ? (m/state.rows.length*100) : 0 };
+  });
+  state.totalMissing = totalMissing;
+}
+
+function computeDuplicates(){
+  const seen = new Set();
+  let dup = 0;
+  state.rows.forEach(r => {
+    const key = state.columns.map(c => r[c]).join('|');
+    if (seen.has(key)) dup++; else seen.add(key);
+  });
+  state.duplicateCount = dup;
+}
+
+/* ---------------------------- UI init ---------------------------- */
+function initUI(){
+  emptyState.style.display = 'none';
+  contentArea.style.display = 'block';
+  readoutStrip.style.display = 'grid';
+  topTitle.textContent = state.fileName;
+  filePill.style.display = 'flex';
+  filePill.innerHTML = '&#128196; ' + state.fileName;
+  sidebarStatus.textContent = 'file loaded';
+
+  document.querySelectorAll('.nav-btn').forEach(b => b.disabled = false);
+
+  state.insightsCache = null;
+  state.recommendCache = null;
+  state.chatHistory = [];
+  el('chatWindow').innerHTML = '';
+  el('insightsBody').innerHTML = '';
+  el('recommendBody').innerHTML = '';
+
+  renderReadout();
+  renderPreview();
+  renderSummary();
+  renderStatistics();
+  renderMissing();
+  renderCharts();
+  renderTrends();
+  renderSuggestedQuestions();
+}
+
+function renderReadout(){
+  const completeness = state.totalCells ? (100 - (state.totalMissing/state.totalCells*100)) : 100;
+  const cells = [
+    ['ROWS', state.rows.length.toLocaleString(), ''],
+    ['COLUMNS', state.columns.length, ''],
+    ['MISSING CELLS', state.totalMissing.toLocaleString(), 'rose'],
+    ['COMPLETENESS', completeness.toFixed(1)+'%', 'teal'],
+    ['DUPLICATE ROWS', state.duplicateCount, state.duplicateCount>0?'rose':'']
+  ];
+  readoutStrip.innerHTML = cells.map(([label,val,cls]) =>
+    `<div class="cell"><div class="label">${label}</div><div class="value ${cls}">${val}</div></div>`
+  ).join('');
+}
+
+/* ---------------------------- Tab navigation ---------------------------- */
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (btn.disabled) return;
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    el('tab-' + btn.dataset.tab).classList.add('active');
+    sidebar.classList.remove('open');
+  });
+});
+
+/* ---------------------------- Preview tab ---------------------------- */
+function renderPreview(){
+  const page = state.previewPage;
+  const size = state.previewPageSize;
+  const start = page*size;
+  const pageRows = state.rows.slice(start, start+size);
+  const table = el('previewTable');
+
+  let thead = '<thead><tr>' + state.columns.map(c =>
+    `<th>${escapeHtml(c)} <span style="opacity:.55">&middot; ${state.columnTypes[c]}</span></th>`
+  ).join('') + '</tr></thead>';
+
+  let tbody = '<tbody>' + pageRows.map(r => {
+    return '<tr>' + state.columns.map(c => {
+      const v = r[c];
+      if (isMissing(v)) return `<td class="empty-cell">empty</td>`;
+      const isNum = state.columnTypes[c]==='numeric';
+      return `<td class="${isNum?'num':''}">${escapeHtml(String(v))}</td>`;
+    }).join('') + '</tr>';
+  }).join('') + '</tbody>';
+
+  table.innerHTML = thead + tbody;
+
+  const totalPages = Math.max(1, Math.ceil(state.rows.length/size));
+  el('previewPager').innerHTML = `
+    <button id="prevPageBtn" ${page===0?'disabled':''}>&larr; Prev</button>
+    <span class="mono">Page ${page+1} / ${totalPages} &middot; showing ${pageRows.length} of ${state.rows.length} rows</span>
+    <button id="nextPageBtn" ${page>=totalPages-1?'disabled':''}>Next &rarr;</button>
+  `;
+  const prevBtn = el('prevPageBtn'), nextBtn = el('nextPageBtn');
+  if (prevBtn) prevBtn.addEventListener('click', () => { state.previewPage--; renderPreview(); });
+  if (nextBtn) nextBtn.addEventListener('click', () => { state.previewPage++; renderPreview(); });
+}
+
+function escapeHtml(s){
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+/* ---------------------------- Summary tab ---------------------------- */
+function renderSummary(){
+  const numCount = state.columns.filter(c=>state.columnTypes[c]==='numeric').length;
+  const catCount = state.columns.filter(c=>state.columnTypes[c]==='categorical').length;
+  const dateCount = state.columns.filter(c=>state.columnTypes[c]==='date').length;
+
+  const body = el('summaryBody');
+  body.innerHTML = `
+    <div class="grid-3" style="margin-bottom:20px;">
+      <div class="panel" style="margin-bottom:0;">
+        <div class="eyebrow">Shape</div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:26px;font-weight:600;">${state.rows.length.toLocaleString()} &times; ${state.columns.length}</div>
+        <div style="color:var(--muted);font-size:12px;margin-top:4px;">rows &times; columns</div>
+      </div>
+      <div class="panel" style="margin-bottom:0;">
+        <div class="eyebrow">Column Types</div>
+        <div class="stat-row"><span>Numeric</span><b>${numCount}</b></div>
+        <div class="stat-row"><span>Categorical</span><b>${catCount}</b></div>
+        <div class="stat-row"><span>Date / time</span><b>${dateCount}</b></div>
+      </div>
+      <div class="panel" style="margin-bottom:0;">
+        <div class="eyebrow">Data Quality</div>
+        <div class="stat-row"><span>Missing cells</span><b>${state.totalMissing.toLocaleString()}</b></div>
+        <div class="stat-row"><span>Duplicate rows</span><b>${state.duplicateCount.toLocaleString()}</b></div>
+        <div class="stat-row"><span>Completeness</span><b>${(100-(state.totalMissing/Math.max(1,state.totalCells)*100)).toFixed(1)}%</b></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h3>Column Directory</h3></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Column</th><th>Type</th><th>Non-null</th><th>Missing</th><th>Unique</th></tr></thead>
+        <tbody>
+        ${state.columns.map(c => {
+          const s = state.stats[c];
+          const uniq = s.type==='categorical' ? s.unique : (s.type==='numeric' ? '&mdash;' : '&mdash;');
+          return `<tr>
+            <td style="font-weight:500;">${escapeHtml(c)}</td>
+            <td><span class="type-tag ${s.type}">${s.type}</span></td>
+            <td class="num">${s.count.toLocaleString()}</td>
+            <td class="${s.missing>0?'empty-cell':''}">${s.missing.toLocaleString()} (${state.missing[c].pct.toFixed(1)}%)</td>
+            <td class="num">${uniq}</td>
+          </tr>`;
+        }).join('')}
+        </tbody>
+      </table></div>
+    </div>
+  `;
+}
+
+/* ---------------------------- Statistics tab ---------------------------- */
+function fmtNum(n){
+  if (n === null || n === undefined || isNaN(n)) return '&mdash;';
+  if (Math.abs(n) >= 1000) return n.toLocaleString(undefined,{maximumFractionDigits:2});
+  return Number(n.toFixed(3)).toString();
+}
+
+function renderStatistics(){
+  const grid = el('statsGrid');
+  grid.innerHTML = state.columns.map(c => {
+    const s = state.stats[c];
+    let body = '';
+    if (s.type === 'numeric'){
+      body = `
+        <div class="stat-row"><span>Count</span><b>${s.count}</b></div>
+        <div class="stat-row"><span>Mean</span><b>${fmtNum(s.mean)}</b></div>
+        <div class="stat-row"><span>Median</span><b>${fmtNum(s.median)}</b></div>
+        <div class="stat-row"><span>Std dev</span><b>${fmtNum(s.std)}</b></div>
+        <div class="stat-row"><span>Min</span><b>${fmtNum(s.min)}</b></div>
+        <div class="stat-row"><span>Q1</span><b>${fmtNum(s.q1)}</b></div>
+        <div class="stat-row"><span>Q3</span><b>${fmtNum(s.q3)}</b></div>
+        <div class="stat-row"><span>Max</span><b>${fmtNum(s.max)}</b></div>
+      `;
+    } else if (s.type === 'date'){
+      body = `
+        <div class="stat-row"><span>Count</span><b>${s.count}</b></div>
+        <div class="stat-row"><span>Earliest</span><b>${s.min?s.min.toISOString().slice(0,10):'&mdash;'}</b></div>
+        <div class="stat-row"><span>Latest</span><b>${s.max?s.max.toISOString().slice(0,10):'&mdash;'}</b></div>
+      `;
+    } else {
+      body = `
+        <div class="stat-row"><span>Count</span><b>${s.count}</b></div>
+        <div class="stat-row"><span>Unique values</span><b>${s.unique}</b></div>
+        ${s.top.slice(0,3).map(([val,freq]) => `<div class="stat-row"><span style="max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(val)}</span><b>${freq}</b></div>`).join('')}
+      `;
+    }
+    return `<div class="stat-card">
+      <div class="name">${escapeHtml(c)}</div>
+      <span class="type-tag ${s.type}">${s.type}</span>
+      ${body}
+    </div>`;
+  }).join('');
+}
+
+/* ---------------------------- Missing values tab ---------------------------- */
+function renderMissing(){
+  const panel = el('missingPanel');
+  const sorted = [...state.columns].sort((a,b) => state.missing[b].pct - state.missing[a].pct);
+  if (state.totalMissing === 0){
+    panel.innerHTML = `<div class="ai-block" style="border-left-color:var(--teal);">No missing values detected across ${state.columns.length} columns and ${state.rows.length.toLocaleString()} rows. Dataset is fully complete.</div>`;
+    return;
+  }
+  panel.innerHTML = sorted.map(c => {
+    const m = state.missing[c];
+    const color = m.pct > 30 ? 'var(--rose)' : (m.pct > 5 ? 'var(--signal)' : 'var(--teal)');
+    return `<div class="miss-row">
+      <div class="col-name">${escapeHtml(c)}</div>
+      <div class="miss-bar-track"><div class="miss-bar-fill" style="width:${Math.min(100,m.pct)}%;background:${color};"></div></div>
+      <div class="miss-pct">${m.count} &middot; ${m.pct.toFixed(1)}%</div>
+    </div>`;
+  }).join('');
+}
+
+/* ---------------------------- Charts tab ---------------------------- */
+function destroyChart(id){
+  if (state.charts[id]){ state.charts[id].destroy(); delete state.charts[id]; }
+}
+
+function histogramBins(nums, binCount=10){
+  const min = Math.min(...nums), max = Math.max(...nums);
+  if (min===max) return { labels:[String(min)], counts:[nums.length] };
+  const width = (max-min)/binCount;
+  const counts = new Array(binCount).fill(0);
+  nums.forEach(n => {
+    let idx = Math.floor((n-min)/width);
+    if (idx>=binCount) idx = binCount-1;
+    if (idx<0) idx = 0;
+    counts[idx]++;
+  });
+  const labels = counts.map((_,i) => (min+i*width).toFixed(1));
+  return { labels, counts };
+}
+
+function renderCharts(){
+  Object.keys(state.charts).forEach(destroyChart);
+  const grid = el('chartsGrid');
+  grid.innerHTML = '';
+
+  const numericCols = state.columns.filter(c => state.columnTypes[c]==='numeric');
+  const catCols = state.columns.filter(c => state.columnTypes[c]==='categorical' && state.stats[c].unique <= 20 && state.stats[c].unique>1);
+
+  const cardsHtml = [];
+  numericCols.slice(0,4).forEach(c => {
+    const id = 'hist_' + c.replace(/\W/g,'_');
+    cardsHtml.push(`<div class="chart-card"><div class="chart-title">${escapeHtml(c)} &mdash; distribution</div><canvas id="${id}"></canvas></div>`);
+  });
+  catCols.slice(0,4).forEach(c => {
+    const id = 'bar_' + c.replace(/\W/g,'_');
+    cardsHtml.push(`<div class="chart-card"><div class="chart-title">${escapeHtml(c)} &mdash; frequency</div><canvas id="${id}"></canvas></div>`);
+  });
+
+  if (cardsHtml.length===0){
+    grid.innerHTML = `<div class="ai-block">No suitable numeric or low-cardinality categorical columns were found to chart.</div>`;
+  } else {
+    grid.innerHTML = cardsHtml.join('');
+  }
+
+  const chartColors = ['#4FB8A6','#E8A33D','#8C7AE6','#D96C6C'];
+
+  numericCols.slice(0,4).forEach((c,i) => {
+    const id = 'hist_' + c.replace(/\W/g,'_');
+    const nums = state.rows.map(r=>r[c]).filter(v=>!isMissing(v)).map(toNumber).filter(n=>!isNaN(n));
+    const {labels,counts} = histogramBins(nums, 10);
+    const ctx = document.getElementById(id);
+    if (!ctx) return;
+    state.charts[id] = new Chart(ctx, {
+      type:'bar',
+      data:{ labels, datasets:[{ data:counts, backgroundColor: chartColors[i%4]+'CC', borderRadius:3 }]},
+      options: chartBaseOptions(false)
+    });
+  });
+
+  catCols.slice(0,4).forEach((c,i) => {
+    const id = 'bar_' + c.replace(/\W/g,'_');
+    const top = state.stats[c].top;
+    const ctx = document.getElementById(id);
+    if (!ctx) return;
+    state.charts[id] = new Chart(ctx, {
+      type:'bar',
+      data:{ labels: top.map(t=>t[0]), datasets:[{ data: top.map(t=>t[1]), backgroundColor: chartColors[(i+1)%4]+'CC', borderRadius:3 }]},
+      options: chartBaseOptions(false)
+    });
+  });
+
+  renderCorrelation(numericCols);
+}
+
+function chartBaseOptions(showLegend){
+  return {
+    responsive:true, maintainAspectRatio:true,
+    plugins:{ legend:{display:showLegend, labels:{color:'#8A93A8'}} },
+    scales:{
+      x:{ ticks:{color:'#8A93A8', font:{family:'IBM Plex Mono', size:10}}, grid:{color:'#2A3348'} },
+      y:{ ticks:{color:'#8A93A8', font:{family:'IBM Plex Mono', size:10}}, grid:{color:'#2A3348'}, beginAtZero:true }
+    }
+  };
+}
+
+function pearson(xs, ys){
+  const n = xs.length;
+  if (n===0) return 0;
+  const mx = xs.reduce((a,b)=>a+b,0)/n, my = ys.reduce((a,b)=>a+b,0)/n;
+  let num=0, dx=0, dy=0;
+  for (let i=0;i<n;i++){
+    num += (xs[i]-mx)*(ys[i]-my);
+    dx += (xs[i]-mx)**2;
+    dy += (ys[i]-my)**2;
+  }
+  const denom = Math.sqrt(dx*dy);
+  return denom===0 ? 0 : num/denom;
+}
+
+function renderCorrelation(numericCols){
+  const panel = el('corrPanel');
+  if (numericCols.length < 2){
+    panel.innerHTML = `<div class="panel-head"><h3>Correlation Matrix</h3></div><div class="ai-block">Need at least two numeric columns to compute correlations.</div>`;
+    return;
+  }
+  // build paired numeric arrays (only rows where both present)
+  const cols = numericCols.slice(0,8);
+  const matrix = cols.map(c1 => cols.map(c2 => {
+    const pairs = state.rows.map(r => [r[c1], r[c2]])
+      .filter(([a,b]) => !isMissing(a) && !isMissing(b))
+      .map(([a,b]) => [toNumber(a), toNumber(b)]);
+    const xs = pairs.map(p=>p[0]), ys = pairs.map(p=>p[1]);
+    return pearson(xs,ys);
+  }));
+
+  function corrColor(v){
+    const abs = Math.abs(v);
+    if (v > 0) return `rgba(79,184,166,${0.15+abs*0.65})`;
+    return `rgba(217,108,108,${0.15+abs*0.65})`;
+  }
+
+  panel.innerHTML = `
+    <div class="panel-head"><h3>Correlation Matrix</h3><div class="sub">Pearson coefficient, -1 to 1</div></div>
+    <div class="table-wrap"><table class="corr-table">
+      <thead><tr><th></th>${cols.map(c=>`<th>${escapeHtml(c)}</th>`).join('')}</tr></thead>
+      <tbody>
+      ${cols.map((c1,i) => `<tr><th>${escapeHtml(c1)}</th>${cols.map((c2,j)=>
+        `<td style="background:${corrColor(matrix[i][j])};">${matrix[i][j].toFixed(2)}</td>`
+      ).join('')}</tr>`).join('')}
+      </tbody>
+    </table></div>
+  `;
+}
+
+/* ---------------------------- Trend analysis tab ---------------------------- */
+function renderTrends(){
+  destroyChart('trendChart');
+  const dateCol = state.columns.find(c => state.columnTypes[c]==='date');
+  const numericCols = state.columns.filter(c => state.columnTypes[c]==='numeric');
+  const body = el('trendsBody');
+  const desc = el('trendsDesc');
+
+  if (!dateCol || numericCols.length===0){
+    desc.textContent = 'No date/time column was detected, so a true time-based trend cannot be computed. Showing values in row order instead as an approximation.';
+    if (numericCols.length===0){
+      body.innerHTML = `<div class="ai-block">No numeric columns available to trend.</div>`;
+      return;
+    }
+    renderIndexTrend(numericCols, body);
+    return;
+  }
+
+  desc.textContent = `Detected time column "${dateCol}". Showing numeric fields aggregated over time.`;
+
+  // pair date + numeric, sort by date
+  const parsed = state.rows.map(r => {
+    const t = Date.parse(String(r[dateCol]).trim());
+    return { t, row:r };
+  }).filter(p => !isNaN(p.t)).sort((a,b)=>a.t-b.t);
+
+  // bucket into ~40 points if too many
+  const maxPoints = 40;
+  const bucketSize = Math.max(1, Math.ceil(parsed.length/maxPoints));
+  const buckets = [];
+  for (let i=0;i<parsed.length;i+=bucketSize){
+    buckets.push(parsed.slice(i,i+bucketSize));
+  }
+
+  const labels = buckets.map(b => new Date(b[Math.floor(b.length/2)].t).toISOString().slice(0,10));
+  const seriesCols = numericCols.slice(0,3);
+  const colors = ['#4FB8A6','#E8A33D','#8C7AE6'];
+
+  const datasets = seriesCols.map((c,i) => {
+    const data = buckets.map(b => {
+      const nums = b.map(p=>p.row[c]).filter(v=>!isMissing(v)).map(toNumber).filter(n=>!isNaN(n));
+      return nums.length ? nums.reduce((a,x)=>a+x,0)/nums.length : null;
+    });
+    return { label:c, data, borderColor:colors[i%3], backgroundColor:colors[i%3]+'33', tension:.3, fill:false, pointRadius:2 };
+  });
+
+  body.innerHTML = `<div class="panel"><canvas id="trendChart" height="90"></canvas></div>`;
+  const ctx = document.getElementById('trendChart');
+  state.charts['trendChart'] = new Chart(ctx, {
+    type:'line',
+    data:{ labels, datasets },
+    options:{
+      responsive:true,
+      plugins:{ legend:{labels:{color:'#8A93A8'}} },
+      scales:{
+        x:{ ticks:{color:'#8A93A8', font:{family:'IBM Plex Mono', size:10}, maxRotation:45}, grid:{color:'#2A3348'} },
+        y:{ ticks:{color:'#8A93A8', font:{family:'IBM Plex Mono', size:10}}, grid:{color:'#2A3348'} }
+      }
+    }
+  });
+}
+
+function renderIndexTrend(numericCols, body){
+  const seriesCols = numericCols.slice(0,3);
+  const maxPoints = 60;
+  const step = Math.max(1, Math.ceil(state.rows.length/maxPoints));
+  const sampledIdx = [];
+  for (let i=0;i<state.rows.length;i+=step) sampledIdx.push(i);
+  const labels = sampledIdx.map(i => 'row '+(i+1));
+  const colors = ['#4FB8A6','#E8A33D','#8C7AE6'];
+  const datasets = seriesCols.map((c,i) => ({
+    label:c,
+    data: sampledIdx.map(idx => { const v=state.rows[idx][c]; return isMissing(v)?null:toNumber(v); }),
+    borderColor:colors[i%3], backgroundColor:colors[i%3]+'33', tension:.3, fill:false, pointRadius:2
+  }));
+  body.innerHTML = `<div class="panel"><canvas id="trendChart" height="90"></canvas></div>`;
+  const ctx = document.getElementById('trendChart');
+  state.charts['trendChart'] = new Chart(ctx, {
+    type:'line',
+    data:{ labels, datasets },
+    options:{
+      responsive:true,
+      plugins:{ legend:{labels:{color:'#8A93A8'}} },
+      scales:{
+        x:{ ticks:{color:'#8A93A8', font:{family:'IBM Plex Mono', size:10}, maxRotation:45}, grid:{color:'#2A3348'} },
+        y:{ ticks:{color:'#8A93A8', font:{family:'IBM Plex Mono', size:10}}, grid:{color:'#2A3348'} }
+      }
+    }
+  });
+}
+
+/* ---------------------------- AI API helper ----------------------------
+   The browser never talks to the Groq API directly (that would require
+   exposing your API key in client-side JS). Instead we call our own backend
+   at /api/gemini, which holds the key server-side and proxies the request
+   to Groq. See server.js. */
+async function callClaude(userPrompt, systemPrompt, maxTokens){
+  const response = await fetch("/api/gemini", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      system: systemPrompt,
+      prompt: userPrompt,
+      max_tokens: maxTokens
+    })
+  });
+  if (!response.ok){
+    const t = await response.text();
+    throw new Error('API error ' + response.status + ': ' + t.slice(0,200));
+  }
+  const data = await response.json();
+  return data.text;
+}
+
+function buildDatasetSummary(){
+  const summary = {
+    fileName: state.fileName,
+    rowCount: state.rows.length,
+    columnCount: state.columns.length,
+    duplicateRows: state.duplicateCount,
+    columns: state.columns.map(c => {
+      const s = state.stats[c];
+      const m = state.missing[c];
+      const base = { name:c, type:s.type, missingPct: Number(m.pct.toFixed(1)) };
+      if (s.type==='numeric') return {...base, mean:Number((s.mean||0).toFixed(3)), median:Number((s.median||0).toFixed(3)), std:Number((s.std||0).toFixed(3)), min:s.min, max:s.max };
+      if (s.type==='date') return {...base, earliest: s.min?s.min.toISOString().slice(0,10):null, latest: s.max?s.max.toISOString().slice(0,10):null };
+      return {...base, uniqueValues:s.unique, topValues: s.top.slice(0,5).map(t=>({value:t[0], count:t[1]})) };
+    }),
+    sampleRows: state.rows.slice(0,8)
+  };
+  return JSON.stringify(summary);
+}
+
+/* markdown-ish (**bold**, - bullets, ### headers) -> HTML, kept minimal for safety */
+function simpleMarkdownToHtml(text){
+  const esc = escapeHtml(text);
+  const lines = esc.split('\n');
+  let html = ''; let inList = false;
+  lines.forEach(line => {
+    const trimmed = line.trim();
+    if (/^#{1,4}\s+/.test(trimmed)){
+      if (inList){ html+='</ul>'; inList=false; }
+      html += `<h4>${trimmed.replace(/^#{1,4}\s+/,'')}</h4>`;
+    } else if (/^[-*]\s+/.test(trimmed)){
+      if (!inList){ html+='<ul>'; inList=true; }
+      html += `<li>${boldify(trimmed.replace(/^[-*]\s+/,''))}</li>`;
+    } else if (trimmed===''){
+      if (inList){ html+='</ul>'; inList=false; }
+    } else {
+      if (inList){ html+='</ul>'; inList=false; }
+      html += `<p>${boldify(trimmed)}</p>`;
+    }
+  });
+  if (inList) html += '</ul>';
+  return html;
+}
+function boldify(s){ return s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>'); }
+
+/* ---------------------------- AI Insights tab ---------------------------- */
+el('genInsightsBtn').addEventListener('click', generateInsights);
+async function generateInsights(){
+  const container = el('insightsBody');
+  const btn = el('genInsightsBtn');
+  btn.disabled = true;
+  container.innerHTML = `<div class="loading-line"><div class="spinner"></div> analyzing ${state.rows.length.toLocaleString()} rows across ${state.columns.length} columns&hellip;</div>`;
+  try{
+    const summary = buildDatasetSummary();
+    const system = "You are a senior data analyst. You are given a JSON summary of a CSV dataset (schema, per-column statistics, missing-value rates, and a small sample of rows). Produce concise, specific insights grounded only in the provided data — never invent numbers not present in the summary. Use short markdown with a few ### headers and - bullet points. Cover: notable patterns, data quality concerns, relationships between columns, and anything surprising. Keep it tight and skimmable.";
+    const result = await callClaude("Dataset summary JSON:\n" + summary + "\n\nGenerate the AI insights.", system, 1000);
+    container.innerHTML = `<div class="ai-block">${simpleMarkdownToHtml(result)}</div>`;
+    state.insightsCache = result;
+  } catch(err){
+    container.innerHTML = `<div class="error-banner">Couldn't generate insights: ${escapeHtml(err.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ---------------------------- Recommendations tab ---------------------------- */
+el('genRecommendBtn').addEventListener('click', generateRecommendations);
+async function generateRecommendations(){
+  const container = el('recommendBody');
+  const btn = el('genRecommendBtn');
+  btn.disabled = true;
+  container.innerHTML = `<div class="loading-line"><div class="spinner"></div> drafting recommendations&hellip;</div>`;
+  try{
+    const summary = buildDatasetSummary();
+    const system = "You are a business consultant reading a data summary of a CSV dataset (schema, statistics, missing-value rates, sample rows). Write concrete, actionable business recommendations grounded only in the data given — do not fabricate figures. Use short markdown with ### headers grouping recommendations (e.g. Data Quality, Growth Opportunities, Risk, Next Steps) and - bullet points, each bullet a specific recommended action with a one-line rationale.";
+    const result = await callClaude("Dataset summary JSON:\n" + summary + "\n\nGenerate business recommendations.", system, 1000);
+    container.innerHTML = `<div class="ai-block">${simpleMarkdownToHtml(result)}</div>`;
+    state.recommendCache = result;
+  } catch(err){
+    container.innerHTML = `<div class="error-banner">Couldn't generate recommendations: ${escapeHtml(err.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ---------------------------- AI Q&A tab ---------------------------- */
+function renderSuggestedQuestions(){
+  const qs = [
+    "What are the key data quality issues?",
+    "Which columns are most correlated?",
+    "Summarize this dataset in 3 sentences.",
+    "Are there any outliers I should know about?"
+  ];
+  el('suggestedQs').innerHTML = qs.map(q => `<button class="suggested-q">${escapeHtml(q)}</button>`).join('');
+  document.querySelectorAll('.suggested-q').forEach(b => {
+    b.addEventListener('click', () => { el('chatInput').value = b.textContent; sendChat(); });
+  });
+}
+
+el('chatSendBtn').addEventListener('click', sendChat);
+el('chatInput').addEventListener('keydown', (e) => { if (e.key==='Enter') sendChat(); });
+
+async function sendChat(){
+  const input = el('chatInput');
+  const question = input.value.trim();
+  if (!question) return;
+  input.value = '';
+  const win = el('chatWindow');
+
+  win.innerHTML += `<div class="chat-msg user">${escapeHtml(question)}</div>`;
+  win.scrollTop = win.scrollHeight;
+  state.chatHistory.push({role:'user', content:question});
+
+  const loadingId = 'load_'+Date.now();
+  win.innerHTML += `<div class="chat-msg ai" id="${loadingId}"><div class="loading-line" style="padding:0;"><div class="spinner"></div> thinking&hellip;</div></div>`;
+  win.scrollTop = win.scrollHeight;
+
+  try{
+    const summary = buildDatasetSummary();
+    const historyText = state.chatHistory.slice(-6).map(h => `${h.role==='user'?'User':'Assistant'}: ${h.content}`).join('\n');
+    const system = "You are a data analyst assistant answering questions about a specific CSV dataset. You're given a JSON summary (schema, statistics, missing rates, sample rows) — this is your only source of truth about the data. If something can't be determined from the summary, say so plainly rather than guessing. Answer conversationally and concisely, using short markdown (bullets or short paragraphs) where helpful.";
+    const userMsg = `Dataset summary JSON:\n${summary}\n\nConversation so far:\n${historyText}\n\nAnswer the latest user question.`;
+    const result = await callClaude(userMsg, system, 700);
+    document.getElementById(loadingId).innerHTML = simpleMarkdownToHtml(result);
+    state.chatHistory.push({role:'assistant', content:result});
+  } catch(err){
+    document.getElementById(loadingId).innerHTML = `<span style="color:var(--rose);">Error: ${escapeHtml(err.message)}</span>`;
+  }
+  win.scrollTop = win.scrollHeight;
+}
+</script>
+</body>
+</html>
